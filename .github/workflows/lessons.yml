@@ -1,0 +1,27 @@
+name: lessons
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 14 * * 1"  # every Monday
+  workflow_dispatch:
+
+jobs:
+  run-every-lesson:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up, test and run each lesson folder
+        run: |
+          for dir in */; do
+            [ -f "$dir/setup.sh" ] || continue
+            echo "::group::$dir"
+            (cd "$dir" && bash setup.sh && . .venv/bin/activate \
+              && pytest -q && python3 main.py)
+            echo "::endgroup::"
+          done
