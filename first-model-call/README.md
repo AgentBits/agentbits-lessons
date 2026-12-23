@@ -42,9 +42,20 @@ The laptop half needs no key. For the cloud half:
    Get a key at [platform.claude.com](https://platform.claude.com).
    Or skip the key and sign in once with `ant auth login`
    ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)).
-3. Optional: set `OLLAMA_MODEL=llama3.2:3b` (or another Ollama model) to try
-   a bigger laptop model, then run `bash setup.sh` again to download it.
-4. Run `python3 main.py`. The cloud half now shows Claude's live answer.
+3. Run `python3 main.py`. The cloud half now shows Claude's live answer.
+
+## Change the model
+
+Both models are set in `.env`, next to your key:
+
+```
+OLLAMA_MODEL=llama3.2:3b        # laptop: bigger answers better, but slower
+CLAUDE_MODEL=claude-haiku-5-5   # cloud: claude-opus-5-6 (default),
+                                # claude-sonnet-5-6 or claude-haiku-5-5
+```
+
+After changing `OLLAMA_MODEL`, run `bash setup.sh` again to download the
+new laptop model. The cost line uses each Claude model's own price.
 
 Keep your key private: `.env` is listed in the repo's `.gitignore`, so git
 never commits it, and the program never prints it. Don't paste it into
@@ -73,13 +84,13 @@ Question: In one sentence, why do language models count tokens?
   Language models count tokens because they need to process and analyze the
   input text, and tokens are the basic building blocks of text, allowing the
   model to identify and extract relevant information.
-  first words 1.7 s, done 2.1 s | 47 tokens in, 36 out | $0.0000
+  first words 1.7 s, done 2.1 s | 47 tokens in, 36 out | $0.00000
 
 [cloud] claude-opus-5-6
   Language models count tokens because tokens are the basic units they process,
   so the count determines what fits in the context window and drives compute
   cost, latency, and billing.
-  first words 2.0 s, done 2.4 s | 42 tokens in, 48 out | $0.0011
+  first words 2.0 s, done 2.4 s | 42 tokens in, 48 out | $0.00113
 
 Same question, same three steps. The address, the key and the bill change.
 ```

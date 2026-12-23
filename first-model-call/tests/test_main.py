@@ -9,8 +9,8 @@ import main  # noqa: E402
 
 
 def test_cost_uses_price_per_million_tokens():
-    assert main.cost(1_000_000, 0, cloud=True) == main.PRICE_IN
-    assert main.cost(0, 1_000_000, cloud=True) == main.PRICE_OUT
+    assert main.cost(1_000_000, 0, cloud=True) == 4.00
+    assert main.cost(0, 1_000_000, cloud=True) == 20.00
     assert main.cost(500, 500, cloud=False) == 0.0
 
 

@@ -17,8 +17,13 @@ MAX_TOKENS = 1000  # a ceiling on the reply, not a target
 
 LOCAL_MODEL = "llama3.2:1b"  # smallest and fastest; change it in .env
 LOCAL_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-CLOUD_MODEL = "claude-opus-5-6"
-PRICE_IN, PRICE_OUT = 4.00, 20.00  # Opus 5.6, US dollars per 1M tokens
+CLOUD_MODEL = "claude-opus-5-6"  # change it in .env
+# US dollars per million tokens in, and out (list prices, Dec 2026).
+PRICES = {
+    "claude-opus-5-6": (4.00, 20.00),
+    "claude-sonnet-5-6": (2.00, 10.00),
+    "claude-haiku-5-5": (0.10, 0.50),
+}
 
 # Real answers from a run on Dec 23, 2026, shown when a model can't be
 # reached, so the lesson still runs anywhere.
@@ -120,7 +125,8 @@ def cost(tokens_in, tokens_out, cloud):
     """Cloud models bill per token. Your laptop only costs electricity."""
     if not cloud:
         return 0.0
-    return (tokens_in * PRICE_IN + tokens_out * PRICE_OUT) / 1_000_000
+    price_in, price_out = PRICES.get(CLOUD_MODEL, PRICES["claude-opus-5-6"])
+    return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
 
 
 def run(where, model, ask, cloud):
@@ -147,15 +153,16 @@ def run(where, model, ask, cloud):
         timing = f"saved sample: {err}"
     price = cost(tokens_in, tokens_out, cloud)
     print(f"\n  {timing} | {tokens_in} tokens in, {tokens_out} out"
-          f" | ${price:.4f}")
+          f" | ${price:.5f}")
     return {"text": text, "in": tokens_in, "out": tokens_out,
             "cost": price, "sample": timing.startswith("saved")}
 
 
 def main():
-    global LOCAL_MODEL
+    global LOCAL_MODEL, CLOUD_MODEL
     load_env()
     LOCAL_MODEL = os.environ.get("OLLAMA_MODEL") or LOCAL_MODEL
+    CLOUD_MODEL = os.environ.get("CLAUDE_MODEL") or CLOUD_MODEL
     if "--show-request" in sys.argv:
         print("Sent to your laptop:")
         print(json.dumps(local_request(QUESTION), indent=2))
