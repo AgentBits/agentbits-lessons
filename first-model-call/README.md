@@ -49,7 +49,7 @@ API_KEY=    your key, from the provider's website
 MODEL=      a model name from the provider's model list
 ```
 
-Then add the provider's prices, in US dollars per million tokens, as
+Optionally, add the provider's prices, in US dollars per million tokens, as
 `PRICE_IN` and `PRICE_OUT`, so the program can show what one call costs.
 
 | Provider | BASE_URL |
