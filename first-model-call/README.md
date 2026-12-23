@@ -18,28 +18,59 @@ Run: `python3 main.py`
 
 ## Try it yourself
 
+You need [Python 3.10 or newer](https://www.python.org/downloads/) and
+[git](https://git-scm.com/downloads).
+
+**macOS or Linux** (Terminal):
+
 ```
 git clone https://github.com/AgentBits/agentbits-lessons
 cd agentbits-lessons/first-model-call && bash setup.sh
 . .venv/bin/activate && python3 main.py
 ```
 
-`setup.sh` makes a `.venv`, downloads the laptop model and creates your
-`.env` file from `.env.example`. The program itself uses only Python's
+**Windows** (PowerShell):
+
+```
+git clone https://github.com/AgentBits/agentbits-lessons
+cd agentbits-lessons\first-model-call
+powershell -ExecutionPolicy Bypass -File setup.ps1
+.venv\Scripts\python.exe main.py
+```
+
+The setup script (`setup.sh`, or `setup.ps1` on Windows) makes a `.venv`,
+downloads the laptop model and creates your `.env` file from
+`.env.example`. The program itself uses only Python's
 standard library. Run `python3 main.py --show-request` to print the exact
 JSON each model receives.
 
 ## Pick your models in .env
 
-`setup.sh` creates `.env` for you. If it's missing, run
-`cp .env.example .env`. Then open `.env` in any text editor.
+The setup script creates `.env` for you. If it's missing, run
+`cp .env.example .env` (on Windows: `copy .env.example .env`). Then open
+`.env` in any text editor, such as Notepad on Windows.
 
 **Laptop model (free, offline, no key).** Install
-[Ollama](https://ollama.com/download). The suggested model is
-`llama3.2:1b` (about 1.3 GB): small, so it answers fast. Any model you can
-run works; a bigger one answers better but slower. Set `LOCAL_MODEL`, then
-run `bash setup.sh` again to download it. LM Studio and llama.cpp work too:
-change `LOCAL_BASE_URL` to their address.
+[Ollama](https://ollama.com/download), for macOS, Windows or Linux. The
+suggested model is `llama3.2:1b` (about 1.3 GB): small, so it answers fast.
+Any model you can run works; a bigger one answers better but slower. Set
+`LOCAL_MODEL`, then run the setup script again to download it. LM Studio
+and llama.cpp work too: change `LOCAL_BASE_URL` to their address.
+
+**Does the laptop model need a GPU?** No. Ollama runs the model on your
+processor when there's no graphics card, so any recent laptop works:
+
+| Your computer | What to expect with `llama3.2:1b` |
+|---|---|
+| Mac with Apple silicon (M1 or newer) | Uses the built-in GPU on its own: fast |
+| Windows or Linux with an NVIDIA or AMD graphics card | Ollama uses the card when its driver is installed: fast |
+| Any laptop without a graphics card, Windows included | Runs on the processor: works, just slower |
+
+Plan for about 2 GB of free disk space for the model and 8 GB of memory
+(RAM) in total, so other apps keep running smoothly. The first answer after
+starting takes a few seconds longer while the model loads into memory.
+Bigger models need more memory, so stay with a small one on an older
+laptop.
 
 **Cloud model (optional).** Fill in three lines for the provider you use:
 
@@ -107,7 +138,8 @@ their thinking counts as tokens out.
 ## Run the tests
 
 ```
-. .venv/bin/activate && pytest -q
+. .venv/bin/activate && pytest -q          # macOS or Linux
+.venv\Scripts\python.exe -m pytest -q      # Windows
 ```
 
 The tests use a fake provider, so they need no model, key or network.

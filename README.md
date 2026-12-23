@@ -1,7 +1,8 @@
 # agentbits-lessons
 
 Runnable code for the [agentbits.tech](https://agentbits.tech) lesson videos.
-Each folder is one topic: clone the repo, run `bash setup.sh` in the folder,
+Each folder is one topic and runs on macOS, Linux and Windows: clone the repo,
+run the folder's setup script (`bash setup.sh`, or `setup.ps1` on Windows),
 then the run command in its README.
 
 | Folder | What it teaches | Video |

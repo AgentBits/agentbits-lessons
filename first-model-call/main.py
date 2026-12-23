@@ -155,6 +155,8 @@ def run(where):
 
 
 def main():
+    # Some Windows consoles can't print every character an answer may use.
+    sys.stdout.reconfigure(errors="replace")
     load_env()
     if "--show-request" in sys.argv:
         for where in ("laptop", "cloud"):
