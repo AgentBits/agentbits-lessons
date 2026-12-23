@@ -131,8 +131,8 @@ def run(where):
     def show(piece):
         if piece and not first:
             first.append(time.perf_counter() - start)
-        for char in piece:  # wrap long answers at about 74 characters
-            if char == " " and column[0] > 72:
+        for char in piece:  # wrap long answers before 80 characters
+            if char == " " and column[0] > 64:
                 char, column[0] = "\n  ", 1
             print(char, end="", flush=True)
             column[0] += 1
