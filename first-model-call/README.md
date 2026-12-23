@@ -83,22 +83,24 @@ answer and says why, so the lesson runs anywhere.
 Question: In one sentence, why do language models count tokens?
 
 [laptop] llama3.2:1b
-  Language models count tokens because they need to process and analyze the
-  input text, and tokens are the basic building blocks of text, allowing the
-  model to identify and extract relevant information.
-  first words 1.7 s, done 2.1 s | 47 tokens in, 36 out | $0.00000
+  Language models count tokens because they need to understand the
+  structure and syntax of a language, which is achieved by breaking
+  down text into individual tokens such as words, subwords, or
+  characters.
+  first words 1.7 s, done 2.1 s | 47 tokens in, 38 out | $0.00000
 
 [cloud] claude-opus-5-6
-  Language models count tokens because tokens are the basic units they process,
-  so the count determines what fits in the context window and drives compute
-  cost, latency, and billing.
-  first words 2.0 s, done 2.4 s | 42 tokens in, 48 out | $0.00113
+  Language models count tokens because tokens are the units they
+  actually read and generate, so token counts determine context-window
+  limits, compute cost, and billing.
+  first words 0.9 s, done 1.3 s | 42 tokens in, 45 out | $0.00107
 
 Same question, same function. The address, the key and the bill change.
 ```
 
-This run used Ollama on a Mac Studio and one cloud provider; yours will
-show the models you picked. Wording, times and counts change from run to
+This run used Ollama on a Mac Studio and Claude Opus 5.6 as the cloud
+model, with that model's prices in `.env`; yours will show the models you
+picked. Wording, times and counts change from run to
 run and machine to machine. Some models think before they answer, and
 their thinking counts as tokens out.
 
