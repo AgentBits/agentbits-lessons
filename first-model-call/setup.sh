@@ -10,7 +10,7 @@ then
   exit 1
 fi
 
-echo "2/4 Making .venv and installing packages"
+echo "2/4 Making .venv (the program itself needs no packages)"
 if command -v uv >/dev/null 2>&1; then
   echo "    using uv"
   uv venv -q --allow-existing .venv
@@ -22,10 +22,10 @@ else
 fi
 
 [ -f .env ] || cp .env.example .env
-model=$(grep -s '^OLLAMA_MODEL=' .env | cut -d= -f2)
+model=$(grep -s '^LOCAL_MODEL=' .env | cut -d= -f2 | cut -d' ' -f1)
 model=${model:-llama3.2:1b}
 
-echo "3/4 Local model $model (free, runs on your laptop)"
+echo "3/4 Laptop model $model (free, offline)"
 if command -v ollama >/dev/null 2>&1; then
   ollama pull "$model" \
     || echo "    Open the Ollama app, then run: bash setup.sh"
@@ -34,12 +34,12 @@ else
   echo "    Get it free from https://ollama.com/download, then run setup again."
 fi
 
-echo "4/4 Cloud key (optional)"
-if grep -q '^ANTHROPIC_API_KEY=..*' .env; then
-  echo "    Key found in .env"
+echo "4/4 Cloud model (optional)"
+if grep -q '^MODEL=..*' .env && grep -q '^BASE_URL=..*' .env; then
+  echo "    Cloud provider set in .env"
 else
-  echo "    No key in .env, so the cloud half shows a saved sample."
-  echo "    To try it: add your key to .env, or run: ant auth login"
+  echo "    No cloud provider in .env yet, so that half shows a saved sample."
+  echo "    To try one: fill in BASE_URL, API_KEY and MODEL in .env"
 fi
 
 echo

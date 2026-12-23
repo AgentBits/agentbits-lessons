@@ -1,8 +1,9 @@
 """Your first AI call: one question, two models.
 
-One model runs on your laptop (Ollama: free, offline). The other runs in
-the cloud (Claude: needs a key). Asking each takes the same three steps:
-send a request, read the reply as it streams in, count the tokens.
+One model runs on your laptop (free, offline, no key). The other runs at
+any cloud provider you choose. The same function asks both: send a
+request, read the reply as it streams in, count the tokens. Only the
+address, the key and the model name change.
 """
 import json
 import os
@@ -14,16 +15,6 @@ import urllib.request
 QUESTION = "In one sentence, why do language models count tokens?"
 SYSTEM = "You teach software engineers. Answer in one short sentence."
 MAX_TOKENS = 1000  # a ceiling on the reply, not a target
-
-LOCAL_MODEL = "llama3.2:1b"  # smallest and fastest; change it in .env
-LOCAL_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-CLOUD_MODEL = "claude-opus-5-6"  # change it in .env
-# US dollars per million tokens in, and out (list prices, Dec 2026).
-PRICES = {
-    "claude-opus-5-6": (4.00, 20.00),
-    "claude-sonnet-5-6": (2.00, 10.00),
-    "claude-haiku-5-5": (0.10, 0.50),
-}
 
 # Real answers from a run on Dec 23, 2026, shown when a model can't be
 # reached, so the lesson still runs anywhere.
@@ -46,92 +37,95 @@ def load_env():
         return
     with open(path) as lines:
         for line in lines:
-            key, sep, value = line.strip().partition("=")
-            if sep and value and not key.startswith("#"):
-                os.environ.setdefault(key, value.strip().strip('"'))
+            key, sep, value = line.split("#")[0].strip().partition("=")
+            if sep and value.strip():
+                os.environ.setdefault(key.strip(), value.strip().strip('"'))
 
 
-def local_request(question):
-    """The JSON that leaves your program for the model on your laptop."""
+def settings(where):
+    """Address, key and model for one side, from .env."""
+    if where == "laptop":
+        return (os.environ.get("LOCAL_BASE_URL", "http://localhost:11434/v1"),
+                "", os.environ.get("LOCAL_MODEL", "llama3.2:1b"))
+    return (os.environ.get("BASE_URL", ""), os.environ.get("API_KEY", ""),
+            os.environ.get("MODEL", ""))
+
+
+def request_body(model, question):
+    """The JSON that leaves your program. Most providers accept it."""
     return {
-        "model": LOCAL_MODEL,
+        "model": model,
         "messages": [
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": question},
         ],
-        "options": {"num_predict": MAX_TOKENS, "temperature": 0, "seed": 7},
-        "stream": True,
-    }
-
-
-def cloud_request(question):
-    """The same request for Claude: only the shape differs a little."""
-    return {
-        "model": CLOUD_MODEL,
         "max_tokens": MAX_TOKENS,
-        "system": SYSTEM,
-        "messages": [{"role": "user", "content": question}],
-        "output_config": {"effort": "low"},  # a small question
+        "stream": True,
+        "stream_options": {"include_usage": True},  # token counts at the end
     }
 
 
-def ask_local(question, show):
-    """Ollama streams one small JSON line per piece of the answer."""
-    body = json.dumps(local_request(question)).encode()
+def post(base_url, api_key, body):
+    """Send the request. The key travels in a header, never in the body."""
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = "Bearer " + api_key
     request = urllib.request.Request(
-        LOCAL_URL + "/api/chat", data=body,
-        headers={"Content-Type": "application/json"})
-    pieces, tokens_in, tokens_out = [], 0, 0
+        base_url.rstrip("/") + "/chat/completions",
+        data=json.dumps(body).encode(), headers=headers)
+    return urllib.request.urlopen(request, timeout=300)
+
+
+def ask(base_url, api_key, model, question, show):
+    """Stream one answer. Each piece arrives as a 'data: {...}' line."""
+    if not base_url or not model:
+        raise RuntimeError("set BASE_URL and MODEL in .env")
+    body = request_body(model, question)
     try:
-        reply = urllib.request.urlopen(request, timeout=300)
-    except urllib.error.HTTPError as err:  # Ollama runs, model missing
-        raise RuntimeError("run: ollama pull " + LOCAL_MODEL) from err
+        reply = post(base_url, api_key, body)
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode(errors="replace")
+        if err.code == 400 and "max_completion_tokens" in detail:
+            body["max_completion_tokens"] = body.pop("max_tokens")  # newer
+            reply = post(base_url, api_key, body)          # field name
+        elif err.code in (401, 403):
+            raise RuntimeError("API_KEY not accepted") from err
+        else:
+            raise RuntimeError(f"provider said {err.code}") from err
     except urllib.error.URLError as err:
-        raise RuntimeError("Ollama isn't running") from err
+        raise RuntimeError(f"can't reach {base_url}") from err
+    pieces, usage = [], {}
     with reply:
         for line in reply:
-            chunk = json.loads(line)
-            piece = chunk.get("message", {}).get("content", "")
-            pieces.append(piece)
-            show(piece)
-            if chunk.get("done"):  # the last line carries the counts
-                tokens_in = chunk.get("prompt_eval_count", 0)
-                tokens_out = chunk.get("eval_count", 0)
-    return "".join(pieces), tokens_in, tokens_out
-
-
-def ask_cloud(question, show):
-    """Claude's SDK sends the request and streams the answer back."""
-    import anthropic  # only the cloud half needs it
-    try:
-        client = anthropic.Anthropic()  # finds your key or ant sign-in
-        with client.messages.stream(**cloud_request(question)) as stream:
-            for piece in stream.text_stream:
+            line = line.decode().strip()
+            if not line.startswith("data:") or line == "data: [DONE]":
+                continue
+            chunk = json.loads(line[5:])
+            for choice in chunk.get("choices") or []:
+                piece = (choice.get("delta") or {}).get("content") or ""
+                pieces.append(piece)
                 show(piece)
-            reply = stream.get_final_message()
-    except TypeError as err:  # the SDK found no key and no sign-in
-        raise RuntimeError("no key in .env") from err
-    except anthropic.AuthenticationError as err:
-        raise RuntimeError("key not accepted") from err
-    except anthropic.AnthropicError as err:
-        raise RuntimeError(type(err).__name__) from err
-    if reply.stop_reason == "refusal":
-        raise RuntimeError("the model declined to answer")
-    text = "".join(b.text for b in reply.content if b.type == "text")
-    return text, reply.usage.input_tokens, reply.usage.output_tokens
+            usage = chunk.get("usage") or usage  # the last chunk has it
+    return ("".join(pieces), usage.get("prompt_tokens", 0),
+            usage.get("completion_tokens", 0))
 
 
-def cost(tokens_in, tokens_out, cloud):
-    """Cloud models bill per token. Your laptop only costs electricity."""
-    if not cloud:
+def cost(tokens_in, tokens_out, where):
+    """Your laptop only costs electricity. Clouds bill per token."""
+    if where == "laptop":
         return 0.0
-    price_in, price_out = PRICES.get(CLOUD_MODEL, PRICES["claude-opus-5-6"])
+    try:  # prices change and differ by provider, so they live in .env
+        price_in = float(os.environ["PRICE_IN"])
+        price_out = float(os.environ["PRICE_OUT"])
+    except (KeyError, ValueError):
+        return None
     return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
 
 
-def run(where, model, ask, cloud):
+def run(where):
     """Ask one model, print the answer as it arrives, then the numbers."""
-    print(f"\n[{where}] {model}\n  ", end="", flush=True)
+    base_url, api_key, model = settings(where)
+    print(f"\n[{where}] {model or 'no model set'}\n  ", end="", flush=True)
     start, first, column = time.perf_counter(), [], [2]
 
     def show(piece):
@@ -144,35 +138,34 @@ def run(where, model, ask, cloud):
             column[0] += 1
 
     try:
-        text, tokens_in, tokens_out = ask(QUESTION, show)
-        timing = (f"first words {first[0]:.1f} s, "
+        text, tokens_in, tokens_out = ask(base_url, api_key, model,
+                                          QUESTION, show)
+        timing = (f"first words {first[0] if first else 0:.1f} s, "
                   f"done {time.perf_counter() - start:.1f} s")
-    except (OSError, RuntimeError, ImportError) as err:
+    except (OSError, RuntimeError, ValueError) as err:
         text, tokens_in, tokens_out = SAMPLES[where]
         show(text)
         timing = f"saved sample: {err}"
-    price = cost(tokens_in, tokens_out, cloud)
+    price = cost(tokens_in, tokens_out, where)
+    money = "set PRICE_IN, PRICE_OUT" if price is None else f"${price:.5f}"
     print(f"\n  {timing} | {tokens_in} tokens in, {tokens_out} out"
-          f" | ${price:.5f}")
+          f" | {money}")
     return {"text": text, "in": tokens_in, "out": tokens_out,
             "cost": price, "sample": timing.startswith("saved")}
 
 
 def main():
-    global LOCAL_MODEL, CLOUD_MODEL
     load_env()
-    LOCAL_MODEL = os.environ.get("OLLAMA_MODEL") or LOCAL_MODEL
-    CLOUD_MODEL = os.environ.get("CLAUDE_MODEL") or CLOUD_MODEL
     if "--show-request" in sys.argv:
-        print("Sent to your laptop:")
-        print(json.dumps(local_request(QUESTION), indent=2))
-        print("\nSent to the cloud:")
-        print(json.dumps(cloud_request(QUESTION), indent=2))
+        for where in ("laptop", "cloud"):
+            base_url, _, model = settings(where)
+            print(f"Sent to {base_url or 'BASE_URL'}/chat/completions:")
+            print(json.dumps(request_body(model, QUESTION), indent=2))
         return
     print(f"Question: {QUESTION}")
-    run("laptop", LOCAL_MODEL + ", offline", ask_local, cloud=False)
-    run("cloud", CLOUD_MODEL, ask_cloud, cloud=True)
-    print("\nSame question, same three steps. The address, the key and the "
+    run("laptop")
+    run("cloud")
+    print("\nSame question, same function. The address, the key and the "
           "bill change.")
 
 

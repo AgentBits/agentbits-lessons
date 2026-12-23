@@ -1,9 +1,9 @@
 # Your first AI call: on your laptop and in the cloud
 
-Ask the same question to a model running on your laptop and to one running
-in the cloud, and see exactly what travels between your program and the
-model: the request, the reply streaming in word by word, the token counts,
-the time it took and what it cost.
+Ask the same question to a model running on your laptop and to a model at
+any cloud provider you choose, and see exactly what travels between your
+program and the model: the request, the reply streaming in word by word,
+the token counts, the time it took and what it cost.
 
 Run: `python3 main.py`
 
@@ -12,8 +12,8 @@ Run: `python3 main.py`
 - What a request to a model contains: the model name, a system prompt, the
   messages and a limit on the reply's length
 - How a reply comes back: text, streamed in pieces, plus token counts
-- Why local and cloud calls look almost the same: only the address, the key
-  and the bill change
+- Why one function can talk to any model: most providers accept the same
+  chat format, so only the address, the key and the model name change
 - How to turn token counts into the real cost of one call
 
 ## Try it yourself
@@ -24,63 +24,65 @@ cd agentbits-lessons/first-model-call && bash setup.sh
 . .venv/bin/activate && python3 main.py
 ```
 
-`setup.sh` makes a `.venv`, installs two packages, downloads the local
-model and creates your `.env` file from `.env.example`. Run
-`python3 main.py --show-request` to print the exact JSON each model
-receives.
+`setup.sh` makes a `.venv`, downloads the laptop model and creates your
+`.env` file from `.env.example`. The program itself uses only Python's
+standard library. Run `python3 main.py --show-request` to print the exact
+JSON each model receives.
 
-## Add your key (optional, for the cloud half)
+## Pick your models in .env
 
-The laptop half needs no key. For the cloud half:
+`setup.sh` creates `.env` for you. If it's missing, run
+`cp .env.example .env`. Then open `.env` in any text editor.
 
-1. `setup.sh` already made `.env` for you. If it's missing, run
-   `cp .env.example .env`.
-2. Open `.env` in any text editor and put your key after the `=`:
-   ```
-   ANTHROPIC_API_KEY=your-key-here
-   ```
-   Get a key at [platform.claude.com](https://platform.claude.com).
-   Or skip the key and sign in once with `ant auth login`
-   ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)).
-3. Run `python3 main.py`. The cloud half now shows Claude's live answer.
+**Laptop model (free, offline, no key).** Install
+[Ollama](https://ollama.com/download). The suggested model is
+`llama3.2:1b` (about 1.3 GB): small, so it answers fast. Any model you can
+run works; a bigger one answers better but slower. Set `LOCAL_MODEL`, then
+run `bash setup.sh` again to download it. LM Studio and llama.cpp work too:
+change `LOCAL_BASE_URL` to their address.
 
-## Change the model
-
-Both models are set in `.env`, next to your key:
+**Cloud model (optional).** Fill in three lines for the provider you use:
 
 ```
-OLLAMA_MODEL=llama3.2:3b        # laptop: bigger answers better, but slower
-CLAUDE_MODEL=claude-haiku-5-5   # cloud: claude-opus-5-6 (default),
-                                # claude-sonnet-5-6 or claude-haiku-5-5
+BASE_URL=   the provider's address, from the table below
+API_KEY=    your key, from the provider's website
+MODEL=      a model name from the provider's model list
 ```
 
-After changing `OLLAMA_MODEL`, run `bash setup.sh` again to download the
-new laptop model. The cost line uses each Claude model's own price.
+Then add the provider's prices, in US dollars per million tokens, as
+`PRICE_IN` and `PRICE_OUT`, so the program can show what one call costs.
 
-Keep your key private: `.env` is listed in the repo's `.gitignore`, so git
-never commits it, and the program never prints it. Don't paste it into
-code, issues or screen recordings.
+| Provider | BASE_URL |
+|---|---|
+| Anthropic (Claude) | `https://api.anthropic.com/v1/` |
+| DeepSeek | `https://api.deepseek.com` |
+| Google (Gemini) | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| Groq | `https://api.groq.com/openai/v1` |
+| Mistral | `https://api.mistral.ai/v1` |
+| OpenAI | `https://api.openai.com/v1` |
+| OpenRouter (many providers, one key) | `https://openrouter.ai/api/v1` |
+| Ollama on your laptop (no key) | `http://localhost:11434/v1` |
+| LM Studio on your laptop (no key) | `http://localhost:1234/v1` |
+| llama.cpp server on your laptop (no key) | `http://localhost:8080/v1` |
 
-## Prerequisites
+Any other provider that offers an "OpenAI-compatible" chat endpoint works
+the same way. Addresses and model names change, so check your provider's
+documentation if a call fails.
 
-- Python 3.10 or newer
-- **Local model (free, works offline):** [Ollama](https://ollama.com/download).
-  `setup.sh` downloads Llama 3.2 1B, about 1.3 GB: the smallest and
-  fastest. To try a bigger one, set `OLLAMA_MODEL` in `.env` and run
-  `bash setup.sh` again. The first run loads the model into memory, so it
-  starts slower than the runs after it.
-- **Cloud model (optional):** Claude Opus 5.6, with a key or sign-in as in
-  "Add your key" above. One run costs well under one cent.
+**Keep your key private.** `.env` is listed in the repo's `.gitignore`, so
+git never commits it. The program sends the key only in a request header
+and never prints it. Don't paste it into code, issues or screen
+recordings.
 
-Without Ollama or a key, that half prints a saved sample answer and says so,
-so the lesson runs anywhere.
+Without a laptop model or a cloud provider, that half prints a saved real
+answer and says why, so the lesson runs anywhere.
 
 ## Expected output
 
 ```
 Question: In one sentence, why do language models count tokens?
 
-[laptop] llama3.2:1b, offline
+[laptop] llama3.2:1b
   Language models count tokens because they need to process and analyze the
   input text, and tokens are the basic building blocks of text, allowing the
   model to identify and extract relevant information.
@@ -92,13 +94,13 @@ Question: In one sentence, why do language models count tokens?
   cost, latency, and billing.
   first words 2.0 s, done 2.4 s | 42 tokens in, 48 out | $0.00113
 
-Same question, same three steps. The address, the key and the bill change.
+Same question, same function. The address, the key and the bill change.
 ```
 
-This run was on a Mac Studio, the first run after the model downloaded.
-Wording, times and counts change from run to run and machine to machine.
-Claude's output tokens include its thinking, which is why it reports more
-tokens out than words on screen.
+This run used Ollama on a Mac Studio and one cloud provider; yours will
+show the models you picked. Wording, times and counts change from run to
+run and machine to machine. Some models think before they answer, and
+their thinking counts as tokens out.
 
 ## Run the tests
 
@@ -106,7 +108,7 @@ tokens out than words on screen.
 . .venv/bin/activate && pytest -q
 ```
 
-The tests use a fake local model, so they need neither Ollama nor a key.
+The tests use a fake provider, so they need no model, key or network.
 
 ---
 

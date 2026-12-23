@@ -6,7 +6,7 @@ then the run command in its README.
 
 | Folder | What it teaches | Video |
 |---|---|---|
-| [first-model-call](first-model-call) | Call a model on your laptop and in the cloud: request, streamed reply, tokens and cost | coming soon |
+| [first-model-call](first-model-call) | Call any model, on your laptop or at any cloud provider: request, streamed reply, tokens and cost | coming soon |
 
 Every folder's tests and program run each week and on every pull request, so
 the code in a video keeps working as libraries change.
