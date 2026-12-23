@@ -24,9 +24,31 @@ cd agentbits-lessons/first-model-call && bash setup.sh
 . .venv/bin/activate && python3 main.py
 ```
 
-`setup.sh` makes a `.venv`, installs two packages and downloads the local
-model. Run `python3 main.py --show-request` to print the exact JSON each
-model receives.
+`setup.sh` makes a `.venv`, installs two packages, downloads the local
+model and creates your `.env` file from `.env.example`. Run
+`python3 main.py --show-request` to print the exact JSON each model
+receives.
+
+## Add your key (optional, for the cloud half)
+
+The laptop half needs no key. For the cloud half:
+
+1. `setup.sh` already made `.env` for you. If it's missing, run
+   `cp .env.example .env`.
+2. Open `.env` in any text editor and put your key after the `=`:
+   ```
+   ANTHROPIC_API_KEY=your-key-here
+   ```
+   Get a key at [platform.claude.com](https://platform.claude.com).
+   Or skip the key and sign in once with `ant auth login`
+   ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)).
+3. Optional: set `OLLAMA_MODEL=llama3.2:3b` (or another Ollama model) to try
+   a bigger laptop model, then run `bash setup.sh` again to download it.
+4. Run `python3 main.py`. The cloud half now shows Claude's live answer.
+
+Keep your key private: `.env` is listed in the repo's `.gitignore`, so git
+never commits it, and the program never prints it. Don't paste it into
+code, issues or screen recordings.
 
 ## Prerequisites
 
@@ -36,10 +58,8 @@ model receives.
   fastest. To try a bigger one, set `OLLAMA_MODEL` in `.env` and run
   `bash setup.sh` again. The first run loads the model into memory, so it
   starts slower than the runs after it.
-- **Cloud model (optional):** Claude Opus 5.6. Sign in with
-  `ant auth login` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)),
-  or put an API key from [platform.claude.com](https://platform.claude.com)
-  in `.env`. One run costs well under one cent.
+- **Cloud model (optional):** Claude Opus 5.6, with a key or sign-in as in
+  "Add your key" above. One run costs well under one cent.
 
 Without Ollama or a key, that half prints a saved sample answer and says so,
 so the lesson runs anywhere.
