@@ -10,13 +10,19 @@ on:
 
 jobs:
   run-every-lesson:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Set up, test and run each lesson folder
+      - name: Set up, test and run each lesson folder (macOS, Linux)
+        if: runner.os != 'Windows'
+        shell: bash
         run: |
           for dir in */; do
             [ -f "$dir/setup.sh" ] || continue
@@ -25,3 +31,20 @@ jobs:
               && pytest -q && python3 main.py)
             echo "::endgroup::"
           done
+      - name: Set up, test and run each lesson folder (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($dir in Get-ChildItem -Directory) {
+            if (-not (Test-Path "$dir/setup.ps1")) { continue }
+            Write-Host "::group::$($dir.Name)"
+            Push-Location $dir
+            powershell -ExecutionPolicy Bypass -File setup.ps1
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            .venv\Scripts\python.exe -m pytest -q
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            .venv\Scripts\python.exe main.py
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            Pop-Location
+            Write-Host "::endgroup::"
+          }
