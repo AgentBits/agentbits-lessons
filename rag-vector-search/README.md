@@ -279,4 +279,4 @@ changing prompts or documents, `python3 main.py record` saves a new one.
 ---
 
 Part of [agentbits-lessons](../README.md) by [agentbits.tech](https://agentbits.tech).
-Video: coming soon.
+Video: [Build RAG from Scratch in Python: Vector Search](https://www.youtube.com/watch?v=QhPs7zhW174).
