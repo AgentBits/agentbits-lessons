@@ -1,15 +1,14 @@
 name: lessons
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-  schedule:
+  pull_request:  # checks only the lesson folders the pull request changes
+    paths: ["*/**", "!**/README.md", ".github/workflows/lessons.yml"]
+  schedule:  # checks every lesson, to catch libraries that changed
     - cron: "0 14 * * 1"  # every Monday
   workflow_dispatch:
 
 jobs:
-  run-every-lesson:
+  run-lessons:
     strategy:
       fail-fast: false
       matrix:
@@ -17,6 +16,24 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # the pull request and what it's compared with
+      - name: Pick the lesson folders to check
+        shell: bash
+        run: |
+          lessons=$(ls -d */setup.sh | cut -d/ -f1)
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            # A change to this workflow affects every lesson, so check all.
+            if ! grep -q '^.github/workflows/lessons.yml$' <<< "$changed"
+            then
+              folders=$(grep -v '/README.md$' <<< "$changed" \
+                | cut -d/ -f1 | sort -u || true)
+              lessons=$(grep -Fx "$folders" <<< "$lessons" || true)
+            fi
+          fi
+          echo "Checking:" $lessons
+          echo "LESSONS="$lessons >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -24,8 +41,7 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          for dir in */; do
-            [ -f "$dir/setup.sh" ] || continue
+          for dir in $LESSONS; do
             echo "::group::$dir"
             (cd "$dir" && bash setup.sh && . .venv/bin/activate \
               && pytest -q && python3 main.py)
@@ -35,9 +51,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          foreach ($dir in Get-ChildItem -Directory) {
-            if (-not (Test-Path "$dir/setup.ps1")) { continue }
-            Write-Host "::group::$($dir.Name)"
+          foreach ($dir in -split $env:LESSONS) {
+            Write-Host "::group::$dir"
             Push-Location $dir
             powershell -ExecutionPolicy Bypass -File setup.ps1
             if ($LASTEXITCODE -ne 0) { exit 1 }

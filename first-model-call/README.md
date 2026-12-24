@@ -147,4 +147,4 @@ The tests use a fake provider, so they need no model, key or network.
 ---
 
 Part of [agentbits-lessons](../README.md) by [agentbits.tech](https://agentbits.tech).
-Video: coming soon.
+Video: [Your First AI Call: Local Llama vs Cloud API in Python](https://www.youtube.com/watch?v=TT5dbf_OEj4).
