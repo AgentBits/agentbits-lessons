@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path
 
-from models import chat
+from models import chat, floor as default_floor
 from search import hybrid, keyword
 
 QUESTIONS = json.loads((Path(__file__).parent / "questions.json")
@@ -11,7 +11,6 @@ QUESTIONS = json.loads((Path(__file__).parent / "questions.json")
 ASSISTANT = ("You are the Kestrel Labs staff assistant. "
              "Answer in one short sentence.")
 GROUNDED = ASSISTANT + " Use only the handbook passages given."
-FLOOR = 0.45  # similarity cutoff, tuned for all-minilm: retune if you switch
 UNSURE = re.compile(r"(n.t|\bnot?|cannot) (\w+ ){0,2}(know|have|sure|aware|"
                     r"mention|specif|provide|information|state|find|answer)",
                     re.I)
@@ -22,8 +21,9 @@ def no_rag(question):
     return chat(ASSISTANT, question)
 
 
-def retrieve(db, question, k=3, latest=True, reader="employee", floor=FLOOR):
+def retrieve(db, question, k=3, latest=True, reader="employee", floor=None):
     """Filter first, then rank. The model never sees a filtered chunk."""
+    floor = default_floor() if floor is None else floor
     newest = {}
     for row in db.rows:
         newest[row["policy"]] = max(row["year"],

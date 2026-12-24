@@ -2,7 +2,7 @@
 import textwrap
 
 from models import embed
-from rag import FLOOR, QUESTIONS, no_rag, score, with_rag
+from rag import QUESTIONS, no_rag, retrieve, score, with_rag
 from search import closeness, cosine, hybrid, keyword, rerank
 from vectordb import VectorDB, by_size, dot, load_docs
 
@@ -89,7 +89,7 @@ def traps(db):
             ("3. search only what this reader may see", QUESTIONS[16],
              {"reader": "employee"}),
             ("4. no close match: say I don't know", QUESTIONS[18],
-             {"floor": FLOOR})]:
+             {"floor": None})]:
         old, _ = with_rag(before, question["q"], **options)
         options.update(fix)
         before = db
@@ -101,5 +101,22 @@ def traps(db):
                                                      placeholder="..."))
 
 
+def find_floor(db):
+    """Best match for questions with and without an answer."""
+    best = {True: [], False: []}
+    for item in QUESTIONS:
+        ids = {row["id"] for row in retrieve(db, item["q"], 99, floor=-1)}
+        rows = db.search(item["q"], 1, lambda row: row["id"] in ids)
+        best[item["source"] is not None].append(rows[0]["score"])
+    low, high = max(best[False]), min(best[True])
+    print(f"No answer in the handbook: best match up to {low:.2f}\n"
+          f"Answer in the handbook:    best match from {high:.2f}")
+    if low < high:
+        print(f"Put this in .env: FLOOR={(low + high) / 2:.2f}")
+    else:
+        print("They overlap, so no cutoff separates them. Try another "
+              "model.")
+
+
 STEPS = {"guess": guess, "db": build, "search": compare,
-         "qdrant": real_database, "traps": traps}
+         "qdrant": real_database, "traps": traps, "floor": find_floor}

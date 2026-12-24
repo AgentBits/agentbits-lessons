@@ -19,7 +19,8 @@ real_post = models.post
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
-    for name in ("BASE_URL", "API_KEY", "MODEL", "QDRANT_URL"):
+    for name in ("BASE_URL", "API_KEY", "MODEL", "EMBED_MODEL", "FLOOR",
+                 "EMBED_BASE_URL", "EMBED_API_KEY", "QDRANT_URL"):
         monkeypatch.delenv(name, raising=False)
 
     def unreachable(*args):
@@ -27,6 +28,8 @@ def offline(monkeypatch):
     monkeypatch.setattr(models, "post", unreachable)
     monkeypatch.setattr(models, "load_env", lambda: None)
     models._answers.clear()
+    models.notes.clear()
+    models.billed.clear()
 
 
 @pytest.fixture
@@ -104,7 +107,7 @@ def test_result_replays_offline(monkeypatch, capsys):
     assert "20 of 20" in out and "saved real run" in out
 
 
-@pytest.mark.parametrize("step", ["guess", "db", "search", "traps"])
+@pytest.mark.parametrize("step", ["guess", "db", "search", "traps", "floor"])
 def test_every_step_replays_offline(monkeypatch, capsys, step):
     assert "saved real run" in run(monkeypatch, capsys, step)
 
@@ -152,3 +155,31 @@ def test_chat_sends_the_common_format_and_the_key(monkeypatch):
     assert seen["auth"] == "Bearer secret"
     assert seen["body"]["model"] == "any-model"
     assert "secret" not in json.dumps(seen["body"])
+
+
+def test_one_key_covers_answers_and_embeddings(monkeypatch):
+    assert models.embed_settings()[2] == "all-minilm"  # laptop by default
+    monkeypatch.setenv("BASE_URL", "https://provider.example/v1")
+    monkeypatch.setenv("API_KEY", "chat-key")
+    monkeypatch.setenv("MODEL", "chat-model")
+    assert models.embed_settings()[1:] == ("", "all-minilm")
+    monkeypatch.setenv("EMBED_MODEL", "embed-model")
+    assert models.embed_settings() == (
+        "https://provider.example/v1", "chat-key", "embed-model")
+    monkeypatch.setenv("EMBED_BASE_URL", "https://other.example/v1")
+    assert "chat-key" not in models.embed_settings()
+
+
+def test_cutoff_comes_from_env_or_says_it_is_missing(monkeypatch):
+    assert models.floor() == 0.45 and not models.notes
+    monkeypatch.setenv("EMBED_MODEL", "embed-model")
+    models.floor()
+    assert "main.py floor" in models.notes.pop()
+    monkeypatch.setenv("FLOOR", "0.3")
+    assert models.floor() == 0.3 and not models.notes
+
+
+def test_a_paid_run_reports_its_tokens(monkeypatch, capsys):
+    models.billed.update({"in": 1200, "out": 30})
+    out = run(monkeypatch, capsys, "db")
+    assert "1,200 tokens in, 30 out" in out and "bill your account" in out

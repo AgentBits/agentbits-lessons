@@ -10,12 +10,14 @@ import os
 import struct
 import urllib.error
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).parent
 SAVED = HERE / "saved_run.json"
 OLLAMA = "http://localhost:11434/v1"
 notes = set()      # what the program should tell the reader at the end
+billed = Counter()  # tokens sent to and received from a paid provider
 _answers = {}      # the same prompt twice costs one call
 _recording = None  # filled in by start_recording()
 
@@ -44,9 +46,26 @@ def chat_settings():
 
 
 def embed_settings():
+    """EMBED_MODEL picks a provider's model. Without it, use the laptop."""
     env = os.environ.get
-    return (env("EMBED_BASE_URL", OLLAMA), env("EMBED_API_KEY", ""),
-            env("EMBED_MODEL", "all-minilm"))
+    if not env("EMBED_MODEL"):
+        return (env("LOCAL_BASE_URL", OLLAMA), "",
+                env("LOCAL_EMBED_MODEL", "all-minilm"))
+    if env("EMBED_BASE_URL"):  # another address never gets your chat key
+        return (env("EMBED_BASE_URL"), env("EMBED_API_KEY", ""),
+                env("EMBED_MODEL"))
+    return env("BASE_URL", OLLAMA), env("API_KEY", ""), env("EMBED_MODEL")
+
+
+def floor():
+    """The similarity below which a chunk is about something else."""
+    if os.environ.get("FLOOR"):
+        return float(os.environ["FLOOR"])
+    model = embed_settings()[2]
+    if model != "all-minilm":
+        notes.add(f"No \"I don't know\" cutoff set for {model}. "
+                  "Run: python3 main.py floor")
+    return 0.45  # tuned for all-minilm
 
 
 def post(settings, path, body):
@@ -59,11 +78,17 @@ def post(settings, path, body):
         data=json.dumps({"model": model, **body}).encode())
     try:
         with urllib.request.urlopen(request, timeout=120) as reply:
-            return json.load(reply)
+            answer = json.load(reply)
     except urllib.error.HTTPError as err:
         detail = err.read().decode(errors="replace")[:200]
         raise SystemExit(f"{model} at {base_url} said {err.code}: {detail}\n"
                          "Check .env, or run setup again to download it.")
+    if "localhost" not in base_url and "127.0.0.1" not in base_url:
+        usage = answer.get("usage") or {}
+        billed["in"] += (usage.get("prompt_tokens")
+                         or usage.get("total_tokens") or 0)
+        billed["out"] += usage.get("completion_tokens") or 0
+    return answer
 
 
 def embed(texts):
@@ -120,7 +145,8 @@ def _saved(kind, text):
     saved = json.loads(SAVED.read_text(encoding="utf-8"))[kind]
     if _key(text) not in saved:
         raise SystemExit("No model reachable, and the saved run doesn't "
-                         "cover this.\nStart Ollama, then run setup again.")
+                         "cover this.\nStart Ollama, or set a provider "
+                         "in .env.")
     return saved[_key(text)]
 
 

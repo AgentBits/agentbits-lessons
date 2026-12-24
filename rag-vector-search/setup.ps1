@@ -1,5 +1,7 @@
 # One command to get this lesson ready on Windows (PowerShell):
 #   powershell -ExecutionPolicy Bypass -File setup.ps1
+# With a paid provider and no laptop models, add the word: provider
+param([string]$Choice = "")
 Set-Location $PSScriptRoot
 
 Write-Host "1/3 Checking Python 3.11 or newer"
@@ -39,10 +41,15 @@ function Get-Setting($name, $default) {
     return $default
 }
 
-Write-Host "3/3 Laptop models (free, offline, about 2 GB the first time)"
-if (Get-Command ollama -ErrorAction SilentlyContinue) {
+if ($Choice -eq "provider") {
+    Write-Host "3/3 Using a provider, so no laptop models to download"
+    Write-Host "    In .env, fill in BASE_URL, API_KEY, MODEL, EMBED_MODEL."
+    Write-Host "    This costs money: the provider bills your account, and"
+    Write-Host "    receives your questions and documents."
+} elseif (Get-Command ollama -ErrorAction SilentlyContinue) {
+    Write-Host "3/3 Laptop models (free, offline, about 2 GB at first)"
     foreach ($model in @((Get-Setting "LOCAL_MODEL" "llama3.2"),
-                         (Get-Setting "EMBED_MODEL" "all-minilm"))) {
+                         (Get-Setting "LOCAL_EMBED_MODEL" "all-minilm"))) {
         Write-Host "    $model"
         ollama pull $model
         if ($LASTEXITCODE -ne 0) {
@@ -50,6 +57,7 @@ if (Get-Command ollama -ErrorAction SilentlyContinue) {
         }
     }
 } else {
+    Write-Host "3/3 Laptop models (free, offline)"
     Write-Host "    Ollama isn't installed: the lesson replays a saved run."
     Write-Host "    Get it free from https://ollama.com/download"
     Write-Host "    then run setup again."
