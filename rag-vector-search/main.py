@@ -6,6 +6,7 @@
   python3 main.py search        cosine, keyword, hybrid and reranking
   python3 main.py qdrant        the same search on a real database
   python3 main.py traps         four enterprise traps, fixed and re-scored
+  python3 main.py floor         a cutoff for a new embedding model
   python3 main.py "question"    ask your own
 """
 import sys
@@ -61,6 +62,10 @@ def main():
         demos.STEPS[step](db)
     else:
         answer_with_source(db, step)
+    if sum(models.billed.values()):
+        models.notes.add(
+            f"Paid provider used: {models.billed['in']:,} tokens in, "
+            f"{models.billed['out']:,} out. They bill your account.")
     for note in sorted(models.notes):
         print(f"\n({note})")
 

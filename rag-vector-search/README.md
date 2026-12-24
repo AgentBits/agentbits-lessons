@@ -24,8 +24,9 @@ Run: `python3 main.py`
 
 You need [Python 3.11 or newer](https://www.python.org/downloads/) and
 [git](https://git-scm.com/downloads). For live answers, also install
-[Ollama](https://ollama.com/download), which is free. Without it, the lesson
-replays a saved real run.
+[Ollama](https://ollama.com/download), which is free, or
+[use a paid provider](#pick-your-models) such as OpenAI if your computer can't
+run models. With neither, the lesson replays a saved real run.
 
 **macOS or Linux** (Terminal):
 
@@ -54,6 +55,7 @@ Then try each part (on Windows, start with `.venv\Scripts\python.exe`):
 | `python3 main.py search` | Three vector scores, then keyword, hybrid, reranking | `search.py` |
 | `python3 main.py qdrant` | The same search on Qdrant | `qdrant_store.py` |
 | `python3 main.py traps` | Four traps, fixed one at a time and re-scored | `rag.py`, `demos.py` |
+| `python3 main.py floor` | The "I don't know" cutoff for a new embedding model | `demos.py` |
 | `python3 main.py "your question"` | Your own question (needs Ollama or a provider) | |
 
 The documents are in `handbook/` and the 20 questions in `questions.json`.
@@ -135,42 +137,81 @@ A vague range like "3-5 years" counts as wrong.
 
 ## Pick your models
 
-The setup script creates `.env` from `.env.example`. Open it in any text
-editor.
+You don't need a GPU for any of these. Pick by the computer you have:
 
-**Laptop models (free, offline, no key).** `llama3.2` (2 GB) writes the
-answers and `all-minilm` (45 MB) makes the vectors. Any chat and embedding
-models in Ollama work: change `LOCAL_MODEL` or `EMBED_MODEL` and run setup
-again. A new embedding model also needs a new `FLOOR` in `rag.py`, the cutoff
-for "I don't know", because each model scores on its own scale. For faster
-answers on an older laptop, try `llama3.2:1b`; it gets more
-of them wrong.
+| Choice | Your computer needs | Cost |
+|---|---|---|
+| **1. All on your laptop** (the default) | About 8 GB of memory and 3 GB of disk. A GPU makes it faster | Free |
+| **2. All at a provider** | Python and internet | **You pay the provider** |
+| **3. Provider answers, laptop embeddings** | Ollama and a 45 MB model | **You pay the provider** |
 
-**Do I need a GPU?** No. Ollama uses the processor when there's no graphics
-card.
+With no Ollama and no provider, the lesson replays a saved real run.
 
-| Your computer | What to expect |
-|---|---|
-| Mac with Apple silicon (M1 or newer) | Uses the built-in GPU: fast |
-| Windows or Linux with an NVIDIA or AMD card | Uses the card when its driver is installed: fast |
-| No graphics card | Works, but the scored runs take minutes, not seconds |
+> **Choices 2 and 3 cost money.** The provider bills your account for every
+> run, by the token. The main command asks a model about 40 times, and `traps`
+> up to 100 times. The program prints the tokens used, so you can check them against
+> the provider's price list, and you can set a spending limit in your account.
+> The provider also receives your questions and the matching documents, and
+> with choice 2, every document. The handbook here is made up. Think before
+> sending real company files.
 
-Plan for 8 GB of memory and about 3 GB of free disk space.
+### 1. All on your laptop
 
-**Cloud model for the answers (optional).** Fill in `BASE_URL`, `API_KEY` and
-`MODEL`. The questions and the matching handbook passages are then sent to
-that provider. The vectors still come from your laptop unless you change the
-`EMBED_` lines too.
+Nothing to fill in. `llama3.2` (2 GB) writes the answers and `all-minilm`
+(45 MB) makes the embeddings. Any models in Ollama work: change `LOCAL_MODEL`
+or `LOCAL_EMBED_MODEL` in `.env` and run setup again. On an older laptop,
+`llama3.2:1b` is faster but gets more answers wrong.
 
-| Provider | BASE_URL |
-|---|---|
-| Anthropic (Claude) | `https://api.anthropic.com/v1/` |
-| DeepSeek | `https://api.deepseek.com` |
-| Google (Gemini) | `https://generativelanguage.googleapis.com/v1beta/openai/` |
-| Groq | `https://api.groq.com/openai/v1` |
-| Mistral | `https://api.mistral.ai/v1` |
-| OpenAI | `https://api.openai.com/v1` |
-| OpenRouter (many providers, one key) | `https://openrouter.ai/api/v1` |
+Macs with Apple silicon use their built-in GPU on their own, and so do Windows
+and Linux computers with a supported NVIDIA or AMD card. Without one, Ollama
+runs on the processor: a question works fine, but the scored runs take
+minutes.
+
+### 2. All at a provider
+
+Run setup with the word `provider`, so it skips the 2 GB download:
+
+```
+bash setup.sh provider                                          # macOS, Linux
+powershell -ExecutionPolicy Bypass -File setup.ps1 provider     # Windows
+```
+
+Then fill in four lines in `.env`. For OpenAI, for example:
+
+```
+BASE_URL=https://api.openai.com/v1
+API_KEY=your key
+MODEL=a chat model from the provider's model list
+EMBED_MODEL=text-embedding-3-small
+```
+
+Then run `python3 main.py floor`. Each embedding model scores on its own
+scale, so this finds the cutoff for "I don't know" and prints the `FLOOR` line
+to put in `.env`.
+
+| Provider | BASE_URL | Embeddings too? |
+|---|---|---|
+| Anthropic (Claude) | `https://api.anthropic.com/v1/` | No. Use choice 3, or another provider such as Voyage AI |
+| DeepSeek | `https://api.deepseek.com` | Check their docs |
+| Google (Gemini) | `https://generativelanguage.googleapis.com/v1beta/openai/` | Yes, `gemini-embedding-001` |
+| Groq | `https://api.groq.com/openai/v1` | Check their docs |
+| Mistral | `https://api.mistral.ai/v1` | Yes, `mistral-embed` |
+| OpenAI | `https://api.openai.com/v1` | Yes, `text-embedding-3-small` |
+| OpenRouter (many providers, one key) | `https://openrouter.ai/api/v1` | Yes, see their model list |
+
+The provider choices were tested with a stand-in server, not yet with a paid
+account. If one fails, check the address and model names in your provider's
+docs.
+
+If embeddings come from a second provider, also fill in `EMBED_BASE_URL` and
+`EMBED_API_KEY`. Your main key is never sent to that second address.
+
+### 3. Provider answers, laptop embeddings
+
+Run the normal setup, then fill in `BASE_URL`, `API_KEY` and `MODEL`, and leave
+`EMBED_MODEL` empty. This is the simplest way to use Claude here.
+
+### Other settings
 
 **Qdrant Cloud (optional).** Set `QDRANT_URL` and `QDRANT_API_KEY`. The
 lesson makes one collection there, `kestrel_labs_lesson`, and rebuilds it each
