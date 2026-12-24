@@ -30,6 +30,7 @@ def offline(monkeypatch):
     models._answers.clear()
     models.notes.clear()
     models.billed.clear()
+    models._down.clear()
 
 
 @pytest.fixture
@@ -183,3 +184,16 @@ def test_a_paid_run_reports_its_tokens(monkeypatch, capsys):
     models.billed.update({"in": 1200, "out": 30})
     out = run(monkeypatch, capsys, "db")
     assert "1,200 tokens in, 30 out" in out and "bill your account" in out
+
+
+def test_a_missing_model_is_tried_only_once(monkeypatch):
+    tries = []
+
+    def refuse(*args, **kwargs):
+        tries.append(1)
+        raise OSError("refused")
+    monkeypatch.setattr(models, "post", real_post)
+    monkeypatch.setattr(models.urllib.request, "urlopen", refuse)
+    for item in QUESTIONS[:5]:
+        models.embed([item["q"]])
+    assert len(tries) == 1
