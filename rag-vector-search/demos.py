@@ -26,6 +26,7 @@ def guess(db):
 
 
 def build(db):
+    """What the database holds, and what one search returns."""
     row = db.rows[0]
     print(f"{len(load_docs())} documents -> {len(db.rows)} chunks, each "
           f"stored as {len(row['vector'])} numbers")
@@ -38,6 +39,8 @@ def build(db):
 def compare(db):
     """Three scores agree on length-1 vectors, and split on others."""
     query = embed([DESK])[0]
+    # Same direction, three times the length. Dot product rewards length,
+    # so it picks the wrong chunk. all-minilm returns length 1, so it's safe.
     stretched = [{**row, "vector": [3 * x for x in row["vector"]]}
                  if row["text"].startswith("A monitor") else row
                  for row in db.rows]
@@ -62,6 +65,7 @@ def compare(db):
 
 
 def real_database(db):
+    """Qdrant and our 30 lines should give the same results."""
     from qdrant_store import QdrantDB
     qdrant = QdrantDB()
     qdrant.add(load_docs())
@@ -75,6 +79,7 @@ def traps(db):
     """Start naive, fix one trap at a time, and score all 20 each time."""
     cut = VectorDB()
     cut.add(load_docs(), by_size)
+    # Every protection off. Each step below turns one on and keeps it on.
     options = {"latest": False, "reader": "manager", "floor": -1}
 
     def total(store):

@@ -18,6 +18,7 @@ SAVED = HERE / "saved_run.json"
 OLLAMA = "http://localhost:11434/v1"
 notes = set()      # what the program should tell the reader at the end
 billed = Counter()  # tokens sent to and received from a paid provider
+_down = set()      # addresses that didn't answer, so we ask only once
 _answers = {}      # the same prompt twice costs one call
 _recording = None  # filled in by start_recording()
 
@@ -70,6 +71,8 @@ def floor():
 
 def post(settings, path, body):
     base_url, api_key, model = settings
+    if base_url in _down:
+        raise OSError(f"can't reach {base_url}")
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = "Bearer " + api_key
@@ -83,6 +86,9 @@ def post(settings, path, body):
         detail = err.read().decode(errors="replace")[:200]
         raise SystemExit(f"{model} at {base_url} said {err.code}: {detail}\n"
                          "Check .env, or run setup again to download it.")
+    except OSError:
+        _down.add(base_url)
+        raise
     if "localhost" not in base_url and "127.0.0.1" not in base_url:
         usage = answer.get("usage") or {}
         billed["in"] += (usage.get("prompt_tokens")
